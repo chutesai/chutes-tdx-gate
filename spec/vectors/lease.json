@@ -1,0 +1,637 @@
+{
+ "schema": "chutes.tdx-endpoint-vectors.lease.v1",
+ "path": "/lease",
+ "max_bytes": 8192,
+ "forwards_in_flight": 4,
+ "forward_timeout_s": 10,
+ "request": "POST /lease HTTP/1.1; Host: <internal ip>:8080; Accept-Encoding: identity; Connection: close; User-Agent: chutes-vms-controller/1; Content-Type: application/octet-stream; Content-Length: 1..8192; 5 s total; the body the lease ticket's bytes as fetched",
+ "validator": "a delivery succeeds only on status 204 with no body (no non-zero Content-Length, no Transfer-Encoding); the answer's body is never read; anything else is a delivery failure",
+ "forward": "after the answer, a non-empty ticket only: POST <app.base><lease.app_path> with only Host, Content-Type: application/octet-stream and Content-Length, the body the bytes received; at most 4 in flight (more are dropped), 10 s each, the application's answer closed unread",
+ "base_config": {
+  "schema": "chutes.tdx-gate-config.v1",
+  "listen": "0.0.0.0:8080",
+  "app": {
+   "base": "http://127.0.0.1:9000",
+   "health_path": "/health",
+   "timeout_s": 600
+  },
+  "health_path": "/health",
+  "routes": [
+   {
+    "path": "/v1/compress",
+    "stream": false,
+    "app_path": "/v1/compress"
+   }
+  ],
+  "identity": {
+   "source": "gce-metadata"
+  },
+  "limits": {
+   "max_request_bytes": 8454144,
+   "max_plaintext_bytes": 67108864,
+   "max_answer_bytes": 16777216,
+   "max_inflight": 64,
+   "replay_cache_entries": 65536
+  },
+  "tsm_report_dir": "/sys/kernel/config/tsm/report"
+ },
+ "configs_note": "each case is base_config with the top-level keys of \"set\" added or replaced; lease_app_path is the lease route's application path (null: the route is off, /lease answers 404)",
+ "configs": [
+  {
+   "name": "no lease key: the lease route is off",
+   "set": {},
+   "expect": "accept",
+   "lease_app_path": null
+  },
+  {
+   "name": "the lease key",
+   "set": {
+    "lease": {
+     "app_path": "/v1/lease"
+    }
+   },
+   "expect": "accept",
+   "lease_app_path": "/v1/lease"
+  },
+  {
+   "name": "the application's own path may be /lease",
+   "set": {
+    "lease": {
+     "app_path": "/lease"
+    }
+   },
+   "expect": "accept",
+   "lease_app_path": "/lease"
+  },
+  {
+   "name": "the application's lease path may equal a route's app_path",
+   "set": {
+    "lease": {
+     "app_path": "/v1/compress"
+    }
+   },
+   "expect": "accept",
+   "lease_app_path": "/v1/compress"
+  },
+  {
+   "name": "only the exact path is reserved: /leases and /lease/x are routes",
+   "set": {
+    "routes": [
+     {
+      "path": "/v1/compress",
+      "stream": false,
+      "app_path": "/v1/compress"
+     },
+     {
+      "path": "/leases",
+      "stream": false,
+      "app_path": "/leases"
+     },
+     {
+      "path": "/lease/x",
+      "stream": true,
+      "app_path": "/lease/x"
+     }
+    ],
+    "lease": {
+     "app_path": "/v1/lease"
+    }
+   },
+   "expect": "accept",
+   "lease_app_path": "/v1/lease"
+  },
+  {
+   "name": "a declared route /lease",
+   "set": {
+    "routes": [
+     {
+      "path": "/lease",
+      "stream": false,
+      "app_path": "/v1/lease"
+     }
+    ]
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "a declared route /lease, with the lease key",
+   "set": {
+    "routes": [
+     {
+      "path": "/v1/compress",
+      "stream": false,
+      "app_path": "/v1/compress"
+     },
+     {
+      "path": "/lease",
+      "stream": false,
+      "app_path": "/v1/lease"
+     }
+    ],
+    "lease": {
+     "app_path": "/v1/lease"
+    }
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "a declared stream route /lease",
+   "set": {
+    "routes": [
+     {
+      "path": "/v1/compress",
+      "stream": false,
+      "app_path": "/v1/compress"
+     },
+     {
+      "path": "/lease",
+      "stream": true,
+      "app_path": "/x"
+     }
+    ]
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "the health path /lease",
+   "set": {
+    "health_path": "/lease"
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "the health path /lease, with the lease key",
+   "set": {
+    "health_path": "/lease",
+    "lease": {
+     "app_path": "/v1/lease"
+    }
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "lease null",
+   "set": {
+    "lease": null
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "lease a string",
+   "set": {
+    "lease": "/v1/lease"
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "lease true",
+   "set": {
+    "lease": true
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "lease a list",
+   "set": {
+    "lease": [
+     {
+      "app_path": "/v1/lease"
+     }
+    ]
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "lease an empty object",
+   "set": {
+    "lease": {}
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "lease with another key",
+   "set": {
+    "lease": {
+     "app_path": "/v1/lease",
+     "timeout_s": 10
+    }
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "lease with another key instead of app_path",
+   "set": {
+    "lease": {
+     "path": "/v1/lease"
+    }
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "app_path null",
+   "set": {
+    "lease": {
+     "app_path": null
+    }
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "app_path a number",
+   "set": {
+    "lease": {
+     "app_path": 1
+    }
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "app_path empty",
+   "set": {
+    "lease": {
+     "app_path": ""
+    }
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "app_path /",
+   "set": {
+    "lease": {
+     "app_path": "/"
+    }
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "app_path without its leading /",
+   "set": {
+    "lease": {
+     "app_path": "v1/lease"
+    }
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "app_path with a trailing /",
+   "set": {
+    "lease": {
+     "app_path": "/v1/lease/"
+    }
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "app_path in upper case",
+   "set": {
+    "lease": {
+     "app_path": "/V1/lease"
+    }
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "app_path with a query",
+   "set": {
+    "lease": {
+     "app_path": "/v1/lease?x=1"
+    }
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "app_path a URL",
+   "set": {
+    "lease": {
+     "app_path": "http://127.0.0.1:9000/v1/lease"
+    }
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "app_path of 201 characters",
+   "set": {
+    "lease": {
+     "app_path": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "expect": "refuse"
+  },
+  {
+   "name": "app_path of 200 characters",
+   "set": {
+    "lease": {
+     "app_path": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "expect": "accept",
+   "lease_app_path": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+ ],
+ "body_rule": "a body {\"len\": n, \"first\": k} is n bytes, byte i being (k + i) mod 256",
+ "requests_note": "each request on its own connection with the validator's headers (request above) and the body framed as \"framing\" says: content-length (Content-Length: len), chunked (Transfer-Encoding: chunked), none (no body, neither header), declared-only (Content-Length: declared_length and no body byte sent: the answer comes before any). \"lease\": the configuration is base_config with {\"lease\": {\"app_path\": \"/v1/lease\"}} (true) or base_config (false). Every answer has an empty body and no Content-Type, 405 has Allow: POST; the answers are the same whether the gate knows its identity or not. forwarded: the body the application receives at /v1/lease, or null (the application receives nothing)",
+ "requests": [
+  {
+   "name": "a ticket of 1 byte",
+   "lease": true,
+   "method": "POST",
+   "framing": "content-length",
+   "body": {
+    "len": 1,
+    "first": 10
+   },
+   "expect": {
+    "status": 204,
+    "answer_body_b64": "",
+    "forwarded": {
+     "len": 1,
+     "first": 10
+    }
+   }
+  },
+  {
+   "name": "a ticket of 8192 bytes",
+   "lease": true,
+   "method": "POST",
+   "framing": "content-length",
+   "body": {
+    "len": 8192,
+    "first": 0
+   },
+   "expect": {
+    "status": 204,
+    "answer_body_b64": "",
+    "forwarded": {
+     "len": 8192,
+     "first": 0
+    }
+   }
+  },
+  {
+   "name": "8193 bytes, declared",
+   "lease": true,
+   "method": "POST",
+   "framing": "content-length",
+   "body": {
+    "len": 8193,
+    "first": 0
+   },
+   "expect": {
+    "status": 413,
+    "answer_body_b64": "",
+    "forwarded": null
+   }
+  },
+  {
+   "name": "an empty body",
+   "lease": true,
+   "method": "POST",
+   "framing": "content-length",
+   "body": {
+    "len": 0,
+    "first": 0
+   },
+   "expect": {
+    "status": 204,
+    "answer_body_b64": "",
+    "forwarded": null
+   }
+  },
+  {
+   "name": "no body at all",
+   "lease": true,
+   "method": "POST",
+   "framing": "none",
+   "body": {
+    "len": 0,
+    "first": 0
+   },
+   "expect": {
+    "status": 204,
+    "answer_body_b64": "",
+    "forwarded": null
+   }
+  },
+  {
+   "name": "a chunked ticket of 1 byte",
+   "lease": true,
+   "method": "POST",
+   "framing": "chunked",
+   "body": {
+    "len": 1,
+    "first": 255
+   },
+   "expect": {
+    "status": 204,
+    "answer_body_b64": "",
+    "forwarded": {
+     "len": 1,
+     "first": 255
+    }
+   }
+  },
+  {
+   "name": "a chunked ticket of 8192 bytes",
+   "lease": true,
+   "method": "POST",
+   "framing": "chunked",
+   "body": {
+    "len": 8192,
+    "first": 128
+   },
+   "expect": {
+    "status": 204,
+    "answer_body_b64": "",
+    "forwarded": {
+     "len": 8192,
+     "first": 128
+    }
+   }
+  },
+  {
+   "name": "8193 bytes, chunked",
+   "lease": true,
+   "method": "POST",
+   "framing": "chunked",
+   "body": {
+    "len": 8193,
+    "first": 0
+   },
+   "expect": {
+    "status": 413,
+    "answer_body_b64": "",
+    "forwarded": null
+   }
+  },
+  {
+   "name": "an empty chunked body",
+   "lease": true,
+   "method": "POST",
+   "framing": "chunked",
+   "body": {
+    "len": 0,
+    "first": 0
+   },
+   "expect": {
+    "status": 204,
+    "answer_body_b64": "",
+    "forwarded": null
+   }
+  },
+  {
+   "name": "8193 bytes declared, none sent: refused before the body is read",
+   "lease": true,
+   "method": "POST",
+   "framing": "declared-only",
+   "body": {
+    "len": 0,
+    "first": 0
+   },
+   "declared_length": 8193,
+   "expect": {
+    "status": 413,
+    "answer_body_b64": "",
+    "forwarded": null
+   }
+  },
+  {
+   "name": "1 MiB declared, none sent",
+   "lease": true,
+   "method": "POST",
+   "framing": "declared-only",
+   "body": {
+    "len": 0,
+    "first": 0
+   },
+   "declared_length": 1048576,
+   "expect": {
+    "status": 413,
+    "answer_body_b64": "",
+    "forwarded": null
+   }
+  },
+  {
+   "name": "GET",
+   "lease": true,
+   "method": "GET",
+   "framing": "none",
+   "body": {
+    "len": 0,
+    "first": 0
+   },
+   "expect": {
+    "status": 405,
+    "answer_body_b64": "",
+    "forwarded": null
+   }
+  },
+  {
+   "name": "PUT with a ticket",
+   "lease": true,
+   "method": "PUT",
+   "framing": "content-length",
+   "body": {
+    "len": 1,
+    "first": 10
+   },
+   "expect": {
+    "status": 405,
+    "answer_body_b64": "",
+    "forwarded": null
+   }
+  },
+  {
+   "name": "GET with 8193 bytes: the method is checked first",
+   "lease": true,
+   "method": "GET",
+   "framing": "content-length",
+   "body": {
+    "len": 8193,
+    "first": 0
+   },
+   "expect": {
+    "status": 405,
+    "answer_body_b64": "",
+    "forwarded": null
+   }
+  },
+  {
+   "name": "DELETE",
+   "lease": true,
+   "method": "DELETE",
+   "framing": "none",
+   "body": {
+    "len": 0,
+    "first": 0
+   },
+   "expect": {
+    "status": 405,
+    "answer_body_b64": "",
+    "forwarded": null
+   }
+  },
+  {
+   "name": "lease off: POST a ticket",
+   "lease": false,
+   "method": "POST",
+   "framing": "content-length",
+   "body": {
+    "len": 1,
+    "first": 10
+   },
+   "expect": {
+    "status": 404,
+    "answer_body_b64": "",
+    "forwarded": null
+   }
+  },
+  {
+   "name": "lease off: POST 8193 bytes",
+   "lease": false,
+   "method": "POST",
+   "framing": "content-length",
+   "body": {
+    "len": 8193,
+    "first": 0
+   },
+   "expect": {
+    "status": 404,
+    "answer_body_b64": "",
+    "forwarded": null
+   }
+  },
+  {
+   "name": "lease off: GET",
+   "lease": false,
+   "method": "GET",
+   "framing": "none",
+   "body": {
+    "len": 0,
+    "first": 0
+   },
+   "expect": {
+    "status": 404,
+    "answer_body_b64": "",
+    "forwarded": null
+   }
+  },
+  {
+   "name": "a second ticket of 1 byte (another one)",
+   "lease": true,
+   "method": "POST",
+   "framing": "content-length",
+   "body": {
+    "len": 1,
+    "first": 0
+   },
+   "expect": {
+    "status": 204,
+    "answer_body_b64": "",
+    "forwarded": {
+     "len": 1,
+     "first": 0
+    }
+   }
+  }
+ ]
+}

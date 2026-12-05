@@ -1,4 +1,4 @@
-# chutes-tdx-gate
+# chutes-vm-endpoint-gate
 
 The endpoint VM's side of Chutes' **bring-your-own Intel TDX VM endpoints**: a small program you
 build from this source and run in front of your service inside your own TDX VM image. It serves
@@ -25,6 +25,10 @@ exactly what Chutes' gateway needs from the VM, on port 8080:
 
 To implement the formats in your own code, `spec/` is all you need: pass every vector in
 `spec/vectors/` and you are interoperable.
+
+The repository was named `chutesai/chutes-tdx-gate`; GitHub redirects the old URL. The Go module
+path (`github.com/chutesai/chutes-tdx-gate`) and the Python package name (`chutes-tdx-gate`) keep
+that name: the module path is part of the released binary's bytes.
 
 ## Licence
 

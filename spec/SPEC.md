@@ -50,8 +50,8 @@ REPORTDATA (64 bytes) = SHA-512( "chutes-tdx-endpoint-attest-v1" || 0x00 || nonc
   32,768 bytes.
 - **Domain separation (MUST).** No route of the VM returns a quote over caller-chosen REPORTDATA, and no code in the VM
   computes REPORTDATA as SHA-512 of a byte string starting with `chutes-tdx-endpoint-attest-v1` 0x00 except this route.
-  A quote the VM makes for its own key service uses the owner's own tag (the reference in `chutesai/chutes-tdx-image`
-  uses `chutes-tdx-image-keyrelease-ref-v1`).
+  A quote the VM makes for its own key service uses the owner's own tag (the reference in
+  `chutesai/chutes-vm-endpoint-image` uses `chutes-tdx-image-keyrelease-ref-v1`).
 - **Quote version:** v4 only. A future quote version (Google moving to v5 quotes) is refused everywhere, fail closed,
   until this specification changes. When every VM fails the `quote` check, the quote version is the first thing to check.
 - **Reader rules** (the validator's evidence relay and controller, and the client): the body at most 65,536 bytes;

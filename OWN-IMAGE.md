@@ -1,6 +1,6 @@
 # Using your own image
 
-If you build your image without the `chutesai/chutes-tdx-image` template, Chutes needs:
+If you build your image without the `chutesai/chutes-vm-endpoint-image` template, Chutes needs:
 
 - **The service** on port 8080, implementing `spec/SPEC.md`: `/attest`, E2E v2 and your health
   path, and the lease route (§4.5) if your endpoint has a lease URL: `POST /lease` answered 204

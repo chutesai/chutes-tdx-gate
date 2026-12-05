@@ -1,4 +1,4 @@
-# Building chutes-tdx-gate
+# Building chutes-vm-endpoint-gate
 
 ## The binary
 
@@ -6,7 +6,7 @@ Requirements: Linux on x86_64, any Go 1.21 or later on `PATH` (only to bootstrap
 network access to `proxy.golang.org` once (the toolchain download; dependencies are vendored).
 
 ```sh
-git clone https://github.com/chutesai/chutes-tdx-gate && cd chutes-tdx-gate
+git clone https://github.com/chutesai/chutes-vm-endpoint-gate && cd chutes-vm-endpoint-gate
 git checkout vX.Y.Z            # a signed tag
 make build                     # out/tdx-gate and out/tdx-gate.sha256
 ```
@@ -91,5 +91,5 @@ The library uses only `cryptography` (48 or later: ML-KEM-768, HKDF-SHA256, ChaC
 
 ## In an image
 
-`chutesai/chutes-tdx-image` builds this repository at a pinned commit into its image template
+`chutesai/chutes-vm-endpoint-image` builds this repository at a pinned commit into its image template
 (`/usr/local/bin/tdx-gate`, `deploy/systemd/tdx-gate.service`, `/etc/tdx-gate/config.json`).
